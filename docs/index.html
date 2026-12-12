@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)">
+  <script src="js/theme.js"></script>
+  <script src="js/config.js"></script>
+  <meta name="description" content="Download YouTube videos as MP4 or WEBM from 360p to 4K, or audio as MP3, M4A, AAC, OPUS, OGG, FLAC or WAV.">
+  <meta property="og:title" content="YTLoader | 404 Studio">
+  <meta property="og:description" content="Download YouTube videos as MP4 or WEBM from 360p to 4K, or audio as MP3, M4A, AAC, OPUS, OGG, FLAC or WAV.">
+  <meta property="og:type" content="website">
+  <title>YTLoader | 404 Studio</title>
+  <link rel="icon" type="image/png" href="assets/logo_v2_1x1_circled.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Noto+Sans+HK:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="app-bar">
+    <div class="app-bar__inner">
+      <a class="brand" href="https://404stud1o.github.io/">
+        <span class="brand__logo protected-logo" role="img" aria-label="404 Studio logo"></span>
+        <span class="brand__title">YTLoader</span>
+      </a>
+      <p class="tagline" data-i18n="tagline">Paste a YouTube link, pick a format, and save the video or its audio</p>
+      <div class="app-bar__actions">
+        <button type="button" class="icon-btn" id="key-btn" data-i18n-attr="title:apiKey; aria-label:apiKey">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#key"/></svg>
+          <span class="dot" id="key-dot" hidden></span>
+        </button>
+        <div class="lang" role="radiogroup" data-i18n-attr="aria-label:language">
+          <svg class="i lang-icon" aria-hidden="true"><use href="icons.svg#language"/></svg>
+          <button type="button" role="radio" data-lang="en-GB" lang="en-GB" aria-checked="true">EN</button>
+          <button type="button" role="radio" data-lang="zh-HK" lang="zh-HK" aria-checked="false">繁</button>
+        </div>
+        <button type="button" role="switch" class="theme-toggle" id="theme-toggle" aria-checked="false" data-i18n-attr="aria-label:darkTheme">
+          <span class="theme-toggle__track" aria-hidden="true"></span>
+          <span class="theme-toggle__thumb" aria-hidden="true">
+            <svg class="i sun"><use href="icons.svg#light_mode"/></svg>
+            <svg class="i moon"><use href="icons.svg#dark_mode"/></svg>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <form id="form" class="card steps" autocomplete="off" novalidate>
+      <div class="step">
+        <h2><span class="n">1</span><span data-i18n="stepLink">YouTube Link</span></h2>
+        <label class="field" id="url-field">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#link"/></svg>
+          <input id="url" type="url" inputmode="url" spellcheck="false" data-i18n-attr="placeholder:urlPlaceholder; aria-label:stepLink" placeholder="https://www.youtube.com/watch?v=…">
+          <button type="button" class="btn" id="paste"><svg class="i" aria-hidden="true"><use href="icons.svg#content_paste"/></svg><span data-i18n="paste">Paste</span></button>
+        </label>
+        <p id="url-msg" class="field-msg" role="status"></p>
+        <div id="preview" class="preview" hidden>
+          <img alt="" id="pv-img">
+          <div class="pv-text">
+            <span class="pv-title" id="pv-title"></span>
+            <span class="meta" id="pv-id"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2 id="mode-h"><span class="n">2</span><span data-i18n="stepType">Video or Audio</span></h2>
+        <div class="seg" role="radiogroup" aria-labelledby="mode-h" id="mode">
+          <button type="button" role="radio" data-value="video"><svg class="i" aria-hidden="true"><use href="icons.svg#movie"/></svg><span data-i18n="video">Video</span></button>
+          <button type="button" role="radio" data-value="audio"><svg class="i" aria-hidden="true"><use href="icons.svg#music_note"/></svg><span data-i18n="audio">Audio</span></button>
+        </div>
+      </div>
+
+      <div class="step" id="video-opts">
+        <h2><span class="n">3</span><span data-i18n="stepVideo">Container and Quality</span></h2>
+        <div class="seg" role="radiogroup" data-i18n-attr="aria-label:container" id="container">
+          <button type="button" role="radio" data-value="mp4">MP4</button>
+          <button type="button" role="radio" data-value="webm">WEBM</button>
+        </div>
+        <div class="sub">
+          <p class="label" id="quality-h" data-i18n="quality">Quality</p>
+          <div class="chips" role="radiogroup" aria-labelledby="quality-h" id="quality"></div>
+        </div>
+        <p class="hint" id="video-hint"></p>
+      </div>
+
+      <div class="step" id="audio-opts" hidden>
+        <h2 id="afmt-h"><span class="n">3</span><span data-i18n="stepAudio">Audio Format</span></h2>
+        <div class="chips" role="radiogroup" aria-labelledby="afmt-h" id="afmt"></div>
+        <p class="hint" data-i18n-html="audioHint">Always at the source quality. Lossy formats are encoded at the highest bitrate so nothing is lost on top of YouTube's own compression</p>
+      </div>
+
+      <div class="go">
+        <button type="submit" id="go" class="btn primary big"><svg class="i" aria-hidden="true"><use href="icons.svg#download"/></svg><span data-i18n="go">Prepare Download</span></button>
+        <p id="form-msg" class="form-msg" role="status"></p>
+      </div>
+    </form>
+
+    <section class="results" aria-labelledby="results-h">
+      <div class="results-head">
+        <h2 id="results-h" data-i18n="results">Downloads</h2>
+        <div class="right">
+          <span class="meta" data-i18n="linksExpire">Links last about an hour</span>
+          <button type="button" class="icon-btn" id="clear" hidden data-i18n-attr="title:clearDone; aria-label:clearDone"><svg class="i" aria-hidden="true"><use href="icons.svg#delete_sweep"/></svg></button>
+        </div>
+      </div>
+      <div id="jobs" class="jobs">
+        <div class="empty">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#download"/></svg>
+          <p data-i18n="empty">Files you prepare appear here, ready to save</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <a class="footer-home" href="https://404stud1o.github.io/">
+        <span class="footer-logo protected-logo" role="img" aria-label="404 Studio logo"></span>
+        <span class="footer-copy">© <span id="footerYear">2026</span>, 404 Studio.</span>
+      </a>
+      <div class="site-footer__right">
+        <a class="btn" href="https://github.com/404stud1o/YTLoader" target="_blank" rel="noopener"><svg class="gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span data-i18n="viewGithub">View on GitHub</span></a>
+        <a class="btn" href="https://github.com/404stud1o/YTLoader/issues" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="icons.svg#bug_report"/></svg><span data-i18n="report">Report or Suggest an Issue</span></a>
+      </div>
+    </div>
+    <p class="credits" data-i18n-html="credits">
+      Downloads by <a href="https://video-download-api.com/" target="_blank" rel="noopener">Video Download API</a>, the service behind <a href="https://loader.fo/" target="_blank" rel="noopener">Loader.fo</a>.
+      Only save videos you own or have permission to download.
+      Icons from <a href="https://github.com/google/material-design-icons" target="_blank" rel="noopener">Material Symbols</a>
+    </p>
+  </footer>
+
+  <dialog id="key-dlg">
+    <form method="dialog" class="dlg" id="key-form">
+      <h2 data-i18n="apiKey">API Key</h2>
+      <p class="hint" data-i18n-html="keyHint">Downloads need a key from <a href="https://video-download-api.com/" target="_blank" rel="noopener">video-download-api.com</a>. It is kept in this browser only</p>
+      <label class="field">
+        <svg class="i" aria-hidden="true"><use href="icons.svg#key"/></svg>
+        <input id="key-input" type="password" spellcheck="false" autocomplete="off" data-i18n-attr="aria-label:apiKey">
+      </label>
+      <p class="hint" id="key-source"></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="key-clear" data-i18n="clear">Clear</button>
+        <button type="submit" class="btn primary" value="save" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="job-tpl">
+    <article class="job">
+      <div class="thumb"><img alt="" loading="lazy"><span class="badge"></span></div>
+      <div class="job-body">
+        <div class="job-head">
+          <span class="led"></span>
+          <div class="job-name"></div>
+          <button class="icon-btn remove" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#close"/></svg></button>
+        </div>
+        <div class="job-meta meta"></div>
+        <div class="progress">
+          <div class="bar indeterminate"><i></i></div>
+          <div class="job-msg" role="status"></div>
+        </div>
+        <div class="actions"></div>
+        <div class="job-note"></div>
+      </div>
+    </article>
+  </template>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
