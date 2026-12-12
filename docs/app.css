@@ -114,18 +114,42 @@ a:hover { text-decoration-color: var(--accent-text); }
 .tagline { color: var(--text-3); font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-bar__actions { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 
-/* language selector: a small flat segmented control */
-.lang { display: flex; align-items: center; gap: 2px; height: 32px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
-.lang .lang-icon { width: 16px; height: 16px; color: var(--text-3); margin: 0 4px 0 4px; }
-.lang button {
-  height: 24px; min-width: 36px; padding: 0 8px; border: 0; border-radius: 6px; background: none; cursor: pointer;
-  color: var(--text-2); font-size: 13px; line-height: 24px; white-space: nowrap;
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+/* language selector: flag pill and a menu, as in the QR Generator, kept flat */
+.lang-menu { position: relative; }
+.lang-select {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 10px;
+  border: 1px solid var(--line-strong); border-radius: 18px; background: var(--raised); color: var(--text);
+  font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
-.lang button[lang="zh-HK"] { font-family: var(--font-zh); }
-.lang button[lang="en-GB"] { font-family: var(--font-en); }
-.lang button[aria-checked="true"] { background: var(--selected); color: var(--text); }
-@media (hover: hover) and (pointer: fine) { .lang button:not([aria-checked="true"]):hover { color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .lang-select:hover { background: var(--raised-2); } }
+.lang-select[aria-expanded="true"] { border-color: var(--line-hover); background: var(--raised-2); }
+.lang-select__flag, .lang-list__item img { width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); }
+.lang-select__flag--zh, :root:lang(zh-HK) .lang-select__flag--en { display: none; }
+:root:lang(zh-HK) .lang-select__flag--zh { display: block; }
+.lang-select__short { display: none; }
+.lang-select__caret { width: 20px; height: 20px; color: var(--text-3); transition: transform 200ms var(--ease); }
+.lang-select[aria-expanded="true"] .lang-select__caret { transform: rotate(180deg); }
+.lang-list {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 220px;
+  margin: 0; padding: 6px; list-style: none; outline: none;
+  background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+  transform-origin: top right; animation: menu-in 160ms var(--ease);
+}
+@keyframes menu-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+.lang-list__item {
+  display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 8px;
+  font-size: 14px; color: var(--text-2); cursor: pointer; user-select: none;
+}
+.lang-list__item[lang="zh-HK"] { font-family: var(--font-zh); }
+.lang-list__item[lang="en-GB"] { font-family: var(--font-en); }
+.lang-list__item span { flex: 1; }
+.lang-list__check { width: 18px; height: 18px; color: var(--accent-text); visibility: hidden; }
+.lang-list__item.is-active { background: var(--raised); color: var(--text); }
+.lang-list__item[aria-selected="true"] { color: var(--text); font-weight: 500; }
+.lang-list__item[aria-selected="true"] .lang-list__check { visibility: visible; }
+@media (max-width: 640px) { .lang-select__label { display: none; } .lang-select__short { display: inline; } }
 
 /* theme switch: sun on the left (light), moon on the right (dark) */
 .theme-toggle {
@@ -159,7 +183,7 @@ a:hover { text-decoration-color: var(--accent-text); }
 @media (max-width: 1100px) { .tagline { display: none; } }
 @media (max-width: 960px) { .app-bar__inner { padding: 0 20px; gap: 12px; } .app-bar__actions { gap: 12px; } }
 @media (max-width: 640px) { .brand__logo { width: 32px; height: 32px; } .brand__title { font-size: 17px; } }
-@media (max-width: 480px) { .brand__title { display: none; } .lang .lang-icon { display: none; } }
+@media (max-width: 420px) { .brand__title { display: none; } }
 
 /* ---------- layout ---------- */
 .layout {

@@ -452,14 +452,65 @@ function relabel() {
   if (formMsgKey) $("#form-msg").textContent = t(formMsgKey);
   if (state.videoId && !titles.get(state.videoId)) $("#pv-title").textContent = t("ytVideo");
   jobs.forEach(render);
-  document.querySelectorAll(".lang [role=radio]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lang === getLang())));
+  $("#lang-label").textContent = LANG_NAMES[getLang()];
+  $("#lang-short").textContent = LANG_SHORT[getLang()];
+  langItems.forEach(item => item.setAttribute("aria-selected", String(item.dataset.lang === getLang())));
 }
 
-document.querySelectorAll(".lang [role=radio]").forEach(b => b.addEventListener("click", () => {
-  store.set("lang", b.dataset.lang);
-  setLang(b.dataset.lang);
+/* language menu: flag pill and a listbox, the same behaviour as the QR Generator */
+const LANG_NAMES = { "en-GB": "English (UK)", "zh-HK": "繁體中文（香港）" };
+const LANG_SHORT = { "en-GB": "EN", "zh-HK": "繁" };
+const langButton = $("#lang-button");
+const langList = $("#lang-list");
+const langItems = [...langList.querySelectorAll("[role=option]")];
+let langActive = 0;
+
+function setActiveLang(index) {
+  langActive = (index + langItems.length) % langItems.length;
+  langItems.forEach((item, i) => item.classList.toggle("is-active", i === langActive));
+  langList.setAttribute("aria-activedescendant", langItems[langActive].id);
+}
+function openLangMenu() {
+  langList.hidden = false;
+  langButton.setAttribute("aria-expanded", "true");
+  setActiveLang(Math.max(0, langItems.findIndex(item => item.dataset.lang === getLang())));
+  langList.focus({ preventScroll: true });
+}
+function closeLangMenu(returnFocus) {
+  if (langList.hidden) return;
+  langList.hidden = true;
+  langButton.setAttribute("aria-expanded", "false");
+  if (returnFocus) langButton.focus({ preventScroll: true });
+}
+function chooseLang(index) {
+  const next = langItems[index].dataset.lang;
+  closeLangMenu(true);
+  if (next === getLang()) return;
+  store.set("lang", next);
+  setLang(next);
   relabel();
-}));
+}
+
+langButton.addEventListener("click", () => (langList.hidden ? openLangMenu() : closeLangMenu(true)));
+langButton.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); openLangMenu(); }
+});
+langList.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") setActiveLang(langActive + 1);
+  else if (e.key === "ArrowUp") setActiveLang(langActive - 1);
+  else if (e.key === "Home") setActiveLang(0);
+  else if (e.key === "End") setActiveLang(langItems.length - 1);
+  else if (e.key === "Enter" || e.key === " ") chooseLang(langActive);
+  else if (e.key === "Escape") closeLangMenu(true);
+  else if (e.key === "Tab") { closeLangMenu(false); return; }
+  else return;
+  e.preventDefault();
+});
+langItems.forEach((item, i) => {
+  item.addEventListener("click", () => chooseLang(i));
+  item.addEventListener("pointermove", () => { if (langActive !== i) setActiveLang(i); });
+});
+document.addEventListener("pointerdown", e => { if (!$("#lang-menu").contains(e.target)) closeLangMenu(false); });
 
 const themeToggle = $("#theme-toggle");
 const syncTheme = () => themeToggle.setAttribute("aria-checked", String(window.Theme.effective() === "dark"));

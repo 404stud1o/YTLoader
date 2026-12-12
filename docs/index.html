@@ -33,10 +33,18 @@
           <svg class="i" aria-hidden="true"><use href="icons.svg#key"/></svg>
           <span class="dot" id="key-dot" hidden></span>
         </button>
-        <div class="lang" role="radiogroup" data-i18n-attr="aria-label:language">
-          <svg class="i lang-icon" aria-hidden="true"><use href="icons.svg#language"/></svg>
-          <button type="button" role="radio" data-lang="en-GB" lang="en-GB" aria-checked="true">EN</button>
-          <button type="button" role="radio" data-lang="zh-HK" lang="zh-HK" aria-checked="false">繁</button>
+        <div class="lang-menu" id="lang-menu">
+          <button type="button" class="lang-select" id="lang-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-list" data-i18n-attr="title:language; aria-label:language">
+            <img class="lang-select__flag lang-select__flag--en" src="assets/flags/gb.svg" alt="" width="20" height="20" draggable="false">
+            <img class="lang-select__flag lang-select__flag--zh" src="assets/flags/hk.svg" alt="" width="20" height="20" draggable="false">
+            <span class="lang-select__label" id="lang-label">English (UK)</span>
+            <span class="lang-select__short" id="lang-short" aria-hidden="true">EN</span>
+            <svg class="i lang-select__caret" aria-hidden="true"><use href="icons.svg#arrow_drop_down"/></svg>
+          </button>
+          <ul class="lang-list" id="lang-list" role="listbox" tabindex="-1" data-i18n-attr="aria-label:language" hidden>
+            <li class="lang-list__item" role="option" id="lang-opt-0" data-lang="en-GB" lang="en-GB" aria-selected="false"><img src="assets/flags/gb.svg" alt="" width="20" height="20" draggable="false"><span>English (UK)</span><svg class="i lang-list__check" aria-hidden="true"><use href="icons.svg#check"/></svg></li>
+            <li class="lang-list__item" role="option" id="lang-opt-1" data-lang="zh-HK" lang="zh-HK" aria-selected="false"><img src="assets/flags/hk.svg" alt="" width="20" height="20" draggable="false"><span>繁體中文（香港）</span><svg class="i lang-list__check" aria-hidden="true"><use href="icons.svg#check"/></svg></li>
+          </ul>
         </div>
         <button type="button" role="switch" class="theme-toggle" id="theme-toggle" aria-checked="false" data-i18n-attr="aria-label:darkTheme">
           <span class="theme-toggle__track" aria-hidden="true"></span>
