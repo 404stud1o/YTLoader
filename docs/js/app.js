@@ -1,10 +1,12 @@
 /* YTLoader by 404 Studio.
-   Flow per file: GET {host}/api/v2/download (format, url, apikey) creates a job
-   and returns its progress_url; that URL is polled until progress reaches 1000,
-   then download_url is the file. A job is only charged when its link is ready.
-   A new job is never sent again on its own (each send is a new, billable job),
-   only when the user presses Try Again. */
+   Free route first (free.js): YouTube's own streams through a public Invidious or
+   Piped server, joined or converted in this browser with ffmpeg.wasm. No key, no cost.
+   Paid fallback, only when the visitor has set an API key: GET {host}/api/v2/download
+   (format, url, apikey) creates a job and returns its progress_url, polled until
+   progress reaches 1000, then download_url is the file. A paid job is only charged
+   when its link is ready, and is never sent again on its own, only on Try Again. */
 import { t, setLang, getLang, applyI18n, LANGS } from "./i18n.js";
+import { makeFile, FreeError } from "./free.js";
 
 const CFG = window.YTL_CONFIG;
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -77,15 +79,9 @@ function renderOptions() {
   $("#video-opts").hidden = state.mode !== "video";
   $("#audio-opts").hidden = state.mode !== "audio";
 
-  const offered = CFG.video[state.container];
-  if (!offered[state.quality]) {
-    // keep the nearest size the container offers, preferring the larger one
-    const avail = QUALITIES.map(q => q.value).filter(v => offered[v]);
-    const idx = QUALITIES.findIndex(q => q.value === state.quality);
-    state.quality = avail.find(v => QUALITIES.findIndex(q => q.value === v) >= idx) || avail[avail.length - 1];
-  }
+  // every size is offered: the free route has them all (the paid API only makes WEBM at 4K)
   setChecked($("#container"), state.container);
-  radioGroup($("#quality"), QUALITIES.map(q => ({ ...q, disabled: !offered[q.value] })), state.quality, v => {
+  radioGroup($("#quality"), QUALITIES, state.quality, v => {
     state.quality = v; store.set("quality", v); renderOptions();
   });
   $("#video-hint").textContent = t(state.container === "webm" ? "webmHint" : "mp4Hint");
@@ -185,7 +181,8 @@ $("#paste").addEventListener("click", async () => {
 const savedKey = () => store.get("apikey", "");
 const apiKey = () => savedKey() || CFG.apiKey || "";
 const keyDlg = $("#key-dlg");
-function syncKeyDot() { $("#key-dot").hidden = !!apiKey(); }
+// the key is optional now, so the reminder dot stays hidden
+function syncKeyDot() { $("#key-dot").hidden = true; }
 function openKeyDialog() {
   $("#key-input").value = savedKey();
   $("#key-source").textContent = t(savedKey() ? "keySourceLocal" : CFG.apiKey ? "keySourceConfig" : "keySourceNone");
@@ -209,6 +206,7 @@ keyDlg.addEventListener("click", e => { if (e.target === keyDlg) keyDlg.close();
 const jobs = [];
 let nextJobId = 1;
 const isTrue = v => v === true || v === 1 || v === "1" || v === "true";
+const RUNNING = ["queued", "working", "starting", "converting"];
 
 async function readJson(res) {
   try { return await res.json(); } catch { return null; }
@@ -224,10 +222,16 @@ function apiError(status, data) {
   return { key: "errGeneric", detail: msg };
 }
 
+function qualityLabel(job) {
+  const q = QUALITIES.find(x => x.value === job.quality);
+  if (job.height && job.height < (job.quality === "4k" ? 2160 : Number(job.quality))) return `${job.height}p`;
+  return q.main;
+}
+
 function describe(job) {
   if (job.kind === "video") {
-    const q = QUALITIES.find(x => x.value === job.quality);
-    return { badge: `${job.container.toUpperCase()} ${q.main}`, meta: `${job.container.toUpperCase()} · ${q.main} · ${job.videoId}` };
+    const q = qualityLabel(job);
+    return { badge: `${job.container.toUpperCase()} ${q}`, meta: `${job.container.toUpperCase()} · ${q} · ${job.videoId}` };
   }
   return { badge: job.afmt.toUpperCase(), meta: `${job.afmt.toUpperCase()} · ${audioSub(job.afmt)} · ${job.videoId}` };
 }
@@ -242,11 +246,23 @@ function makeButton(labelKey, icon, cls, onClick) {
   return b;
 }
 
+function runningText(job, p) {
+  if (job.state === "queued") return t("waiting");
+  if (job.state === "working") {
+    if (job.stage === "downloading") return t("downloading", { p: Math.round(p / 10) });
+    if (job.stage === "loadingConverter") return t("loadingConverter");
+    if (job.stage === "converting") return t(job.kind === "video" ? "joining" : "converting", { p: Math.round(Math.max(0, p - 800) / 2) });
+    return t("finding");
+  }
+  if (job.state === "starting") return t("starting");
+  return p > 0 ? t("converting", { p: Math.round(p / 10) }) : t("waiting");
+}
+
 function render(job) {
   const el = job.el;
   const d = describe(job);
-  const running = job.state === "starting" || job.state === "converting";
-  if (job.state === "ready" && Date.now() > job.expires) job.state = "expired";
+  if (job.state === "ready" && job.route === "api" && Date.now() > job.expires) job.state = "expired";
+  const running = RUNNING.includes(job.state);
 
   el.className = "job" + (running ? " running" : job.state === "ready" ? " done" : job.state === "error" ? " error" : "");
   $(".thumb img", el).src = job.thumb || thumbUrl(job.videoId);
@@ -260,7 +276,9 @@ function render(job) {
 
   const bar = $(".bar", el);
   const p = job.progress || 0;
-  bar.classList.toggle("indeterminate", job.state === "starting" || (job.state === "converting" && p === 0));
+  const unknown = job.state === "queued" || job.state === "starting" || (job.state === "working" && (job.stage === "finding" || job.stage === "loadingConverter"))
+    || (job.state === "converting" && p === 0);
+  bar.classList.toggle("indeterminate", unknown);
   $("i", bar).style.transform = `scaleX(${p / 1000})`;
 
   const msg = $(".job-msg", el);
@@ -270,27 +288,35 @@ function render(job) {
   actions.replaceChildren();
   note.textContent = "";
 
-  if (job.state === "starting") msg.textContent = t("starting");
-  else if (job.state === "converting") msg.textContent = p > 0 ? t("converting", { p: Math.round(p / 10) }) : t("waiting");
-  else if (job.state === "ready") {
+  if (running) {
+    msg.textContent = runningText(job, p);
+    if (job.via) note.textContent = t("via", { host: job.via });
+  } else if (job.state === "ready") {
     const a = document.createElement("a");
     a.className = "btn light";
     a.href = job.downloadUrl;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.setAttribute("download", "");
     a.innerHTML = `<svg class="i" aria-hidden="true"><use href="icons.svg#download"/></svg><span></span>`;
     a.lastChild.textContent = t("download");
-    const copy = makeButton("copyLink", "content_copy", "", async () => {
-      try {
-        await navigator.clipboard.writeText(job.downloadUrl);
-        copy.lastChild.textContent = t("copied");
-        setTimeout(() => { copy.lastChild.textContent = t("copyLink"); }, 1500);
-      } catch { /* clipboard blocked: the Download button still works */ }
-    });
-    actions.append(a, copy);
-    const at = new Date(job.expires).toLocaleTimeString(getLang(), { hour: "2-digit", minute: "2-digit" });
-    note.textContent = t("expiresAt", { t: at });
+    actions.append(a);
+    if (job.route === "free") {
+      // made in this browser: the file lives in this tab until it is closed or removed
+      a.setAttribute("download", job.fileName);
+      note.textContent = t("madeHere", { host: job.via });
+    } else {
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.setAttribute("download", "");
+      const copy = makeButton("copyLink", "content_copy", "", async () => {
+        try {
+          await navigator.clipboard.writeText(job.downloadUrl);
+          copy.lastChild.textContent = t("copied");
+          setTimeout(() => { copy.lastChild.textContent = t("copyLink"); }, 1500);
+        } catch { /* clipboard blocked: the Download button still works */ }
+      });
+      actions.append(copy);
+      const at = new Date(job.expires).toLocaleTimeString(getLang(), { hour: "2-digit", minute: "2-digit" });
+      note.textContent = (job.freeError ? t("usedApi") + " " : "") + t("expiresAt", { t: at });
+    }
   } else if (job.state === "expired") {
     msg.textContent = t("expired");
     actions.append(makeButton("retry", "download", "", () => retry(job)));
@@ -306,7 +332,7 @@ function render(job) {
       msg.append(" ", a);
     }
     if (err.detail) note.textContent = err.detail;
-    if (err.key === "errKey" || err.key === "errOrigin") actions.append(makeButton("apiKey", "key", "", openKeyDialog));
+    if (err.key === "errKey" || err.key === "errOrigin" || err.offerKey) actions.append(makeButton("apiKey", "key", "", openKeyDialog));
     actions.append(makeButton("retry", "download", "", () => retry(job)));
   }
   syncClear();
@@ -319,8 +345,63 @@ function fail(job, error) {
   render(job);
 }
 
-async function start(job) {
-  Object.assign(job, { state: "starting", progress: 0, misses: 0, error: null, downloadUrl: null, startedAt: Date.now() });
+/* free route first, one job at a time so the public servers aren't hammered */
+let freeLine = Promise.resolve();
+
+function safeName(s) {
+  return (s || "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "youtube";
+}
+
+function start(job) {
+  clearTimeout(job.timer);
+  job.abort?.abort();
+  job.abort = new AbortController();
+  const signal = job.abort.signal;
+  Object.assign(job, { state: "queued", stage: "", route: "free", progress: 0, error: null, freeError: null, downloadUrl: null, via: null, height: 0 });
+  render(job);
+
+  const run = freeLine.then(async () => {
+    if (job.removed || signal.aborted) return;
+    job.state = "working";
+    render(job);
+    try {
+      const out = await makeFile(job, {
+        signal,
+        info({ title, via }) {
+          if (title) { job.title = title; titles.set(job.videoId, title); }
+          job.via = via;
+          render(job);
+        },
+        stage(name, fraction) {
+          job.stage = name;
+          job.progress = name === "downloading" ? Math.round(fraction * 800) : name === "converting" ? 800 + Math.round(fraction * 200) : job.progress;
+          render(job);
+        }
+      });
+      if (job.removed) return;
+      job.height = out.height;
+      job.via = out.via;
+      job.fileName = safeName(job.title) + (job.kind === "video" ? ` (${qualityLabel(job)})` : "") + "." + out.ext;
+      if (job.blobUrl) URL.revokeObjectURL(job.blobUrl);
+      job.blobUrl = URL.createObjectURL(out.blob);
+      job.downloadUrl = job.blobUrl;
+      job.progress = 1000;
+      job.state = "ready";
+      render(job);
+    } catch (e) {
+      if (job.removed || signal.aborted || e?.name === "AbortError") return;
+      const err = e instanceof FreeError ? { key: e.key, detail: e.detail } : { key: "errConvert", detail: String(e?.message || e) };
+      // the paid API takes over when a key is set and it can make this format
+      if (apiKey() && job.format) { job.freeError = err; startApi(job); return; }
+      fail(job, { ...err, offerKey: !!job.format });
+    }
+  });
+  freeLine = run.catch(() => {});
+}
+
+/* paid fallback: Video Download API */
+async function startApi(job) {
+  Object.assign(job, { route: "api", state: "starting", progress: 0, misses: 0, error: null, downloadUrl: null, startedAt: Date.now() });
   render(job);
 
   const q = new URLSearchParams({ format: job.format, url: watchUrl(job.videoId), apikey: apiKey() });
@@ -381,15 +462,17 @@ async function poll(job) {
   job.timer = setTimeout(() => poll(job), CFG.pollMs);
 }
 
+// Try Again always starts with the free route; an expired API link goes back to the API
 function retry(job) {
-  clearTimeout(job.timer);
-  if (!apiKey()) { openKeyDialog(); return; }
+  if (job.state === "expired" && apiKey()) { startApi(job); return; }
   start(job);
 }
 
 function removeJob(job) {
   job.removed = true;
   clearTimeout(job.timer);
+  job.abort?.abort();
+  if (job.blobUrl) URL.revokeObjectURL(job.blobUrl);
   job.el.remove();
   jobs.splice(jobs.indexOf(job), 1);
   syncClear();
@@ -406,11 +489,14 @@ function addJob() {
   const job = { id: nextJobId, videoId: state.videoId, kind: state.mode, title: titles.get(state.videoId) || null };
   nextJobId += 1;
   if (job.kind === "video") {
+    // format: the API's code for the fallback, or undefined when the API can't make it (WEBM below 4K)
     Object.assign(job, { container: state.container, quality: state.quality, format: CFG.video[state.container][state.quality], bitrate: null });
+    job.sig = `v-${job.container}-${job.quality}`;
   } else {
     Object.assign(job, { afmt: state.afmt, format: CFG.audio[state.afmt].format, bitrate: CFG.audio[state.afmt].bitrate });
+    job.sig = `a-${job.afmt}`;
   }
-  const dupe = jobs.find(j => j.videoId === job.videoId && j.format === job.format && (j.state === "starting" || j.state === "converting"));
+  const dupe = jobs.find(j => j.videoId === job.videoId && j.sig === job.sig && RUNNING.includes(j.state));
   if (dupe) { setFormMsg("dupe"); return; }
 
   job.el = $("#job-tpl").content.firstElementChild.cloneNode(true);
@@ -439,7 +525,6 @@ $("#form").addEventListener("submit", async e => {
     urlInput.focus();
     return;
   }
-  if (!apiKey()) { setFormMsg("needKey"); openKeyDialog(); return; }
   setFormMsg("");
   addJob();
 });

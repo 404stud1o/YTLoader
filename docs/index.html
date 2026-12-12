@@ -18,6 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Noto+Sans+HK:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/free.js">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -113,7 +114,7 @@
       <div class="results-head">
         <h2 id="results-h" data-i18n="results">Downloads</h2>
         <div class="right">
-          <span class="meta" data-i18n="linksExpire">Links last about an hour</span>
+          <span class="meta" data-i18n="linksExpire">Made in your browser</span>
           <button type="button" class="icon-btn" id="clear" hidden data-i18n-attr="title:clearDone; aria-label:clearDone"><svg class="i" aria-hidden="true"><use href="icons.svg#delete_sweep"/></svg></button>
         </div>
       </div>
@@ -138,7 +139,8 @@
       </div>
     </div>
     <p class="credits" data-i18n-html="credits">
-      Downloads by <a href="https://video-download-api.com/" target="_blank" rel="noopener">Video Download API</a>, the service behind <a href="https://loader.fo/" target="_blank" rel="noopener">Loader.fo</a>.
+      Streams through public <a href="https://invidious.io/" target="_blank" rel="noopener">Invidious</a> servers, joined and converted in your browser with <a href="https://ffmpegwasm.netlify.app/" target="_blank" rel="noopener">ffmpeg.wasm</a>.
+      With your own key, <a href="https://video-download-api.com/" target="_blank" rel="noopener">Video Download API</a> takes over when they're unavailable.
       Only save videos you own or have permission to download.
       Icons from <a href="https://github.com/google/material-design-icons" target="_blank" rel="noopener">Material Symbols</a>
     </p>
@@ -147,7 +149,7 @@
   <dialog id="key-dlg">
     <form method="dialog" class="dlg" id="key-form">
       <h2 data-i18n="apiKey">API Key</h2>
-      <p class="hint" data-i18n-html="keyHint">Downloads need a key from <a href="https://video-download-api.com/" target="_blank" rel="noopener">video-download-api.com</a>. It is kept in this browser only</p>
+      <p class="hint" data-i18n-html="keyHint">Optional. YTLoader works without a key, using free public servers. If none of them can make a file, a key from <a href="https://video-download-api.com/" target="_blank" rel="noopener">video-download-api.com</a> is used instead. It is kept in this browser only</p>
       <label class="field">
         <svg class="i" aria-hidden="true"><use href="icons.svg#key"/></svg>
         <input id="key-input" type="password" spellcheck="false" autocomplete="off" data-i18n-attr="aria-label:apiKey">
